@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="Marcus Yusuf">
+<meta name="description" content="Case study by Marcus Yusuf: mutation testing, known-answer evaluation and differential testing used to verify an AI-built trading research engine.">
+<meta property="og:title" content="Proving a Trading Research Engine">
+<meta property="og:description" content="531 planted faults, 99.4% caught, 9.2M real quotes re-read by a second route with 0 differences.">
+<meta property="og:type" content="article">
+<title>Proving a Trading Research Engine: Mutation Testing and Known-Answer Evaluation | Marcus Yusuf</title>
+<style>
+@page { size: Letter; margin: 0.85in 0.9in 0.9in 0.9in;
+  @bottom-center { content: counter(page); font: 8.5pt "Segoe UI", Arial, sans-serif; color: #6b7280; }
+  @top-right { content: "Proving a trading research engine \00B7  Marcus Yusuf"; font: 8pt "Segoe UI", Arial, sans-serif; color: #9ca3af; } }
+@page :first { @bottom-center { content: none; } @top-right { content: none; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 10.4pt/1.52 Cambria, Georgia, "Times New Roman", serif; color: #1f2933; margin: 0; }
+h1, h2, h3, h4, .sans, th, figcaption, .kpi, .tag { font-family: "Segoe UI", Arial, sans-serif; }
+h1 { font-size: 27pt; line-height: 1.15; margin: 0 0 10pt; color: #0f2a44; font-weight: 600; }
+h2 { font-size: 17pt; color: #0f2a44; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid #1f5fa8; break-before: page; font-weight: 600; }
+h2.cont { break-before: auto; margin-top: 20pt; }
+h3 { font-size: 12pt; color: #1f5fa8; margin: 15pt 0 4pt; font-weight: 600; break-after: avoid; }
+h4 { font-size: 10.5pt; color: #374151; margin: 11pt 0 3pt; font-weight: 600; break-after: avoid; }
+p { margin: 0 0 7.5pt; text-align: left; orphans: 3; widows: 3; }
+ul, ol { margin: 0 0 8pt 0; padding-left: 18pt; }
+li { margin: 0 0 3pt; }
+strong { color: #111827; }
+code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+pre { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; line-height: 1.4; background: #f5f7fa; border: 1px solid #dde3ea; border-left: 3px solid #1f5fa8; padding: 7pt 9pt; margin: 4pt 0 9pt; white-space: pre-wrap; break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9pt; break-inside: auto; }
+th { background: #0f2a44; color: #fff; font-weight: 600; text-align: left; padding: 4.5pt 6pt; font-size: 8.6pt; }
+td { padding: 4pt 6pt; border-bottom: 1px solid #e3e8ee; vertical-align: top; }
+tr { break-inside: avoid; }
+tr:nth-child(even) td { background: #f8fafc; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.box { border: 1px solid #c9d6e5; background: #f3f7fc; border-radius: 4pt; padding: 8pt 11pt; margin: 6pt 0 11pt; break-inside: avoid; }
+.box.warn { border-color: #e7c79a; background: #fdf8f0; }
+.box p:last-child, .box ul:last-child { margin-bottom: 0; }
+.box .t { font: 600 9.5pt "Segoe UI", Arial, sans-serif; color: #0f2a44; margin-bottom: 3pt; text-transform: uppercase; letter-spacing: .04em; }
+.box.warn .t { color: #8a5a12; }
+figure { margin: 8pt 0 12pt; break-inside: avoid; }
+figcaption { font-size: 8.6pt; color: #4b5563; margin-top: 4pt; line-height: 1.4; }
+figcaption b { color: #0f2a44; }
+svg text { font-family: "Segoe UI", Arial, sans-serif; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7pt; margin: 8pt 0 12pt; }
+.kpi { border: 1px solid #d5dee8; border-top: 3px solid #1f5fa8; padding: 7pt 8pt; border-radius: 3pt; background: #fff; }
+.kpi .v { font-size: 17pt; font-weight: 600; color: #0f2a44; line-height: 1.1; }
+.kpi .l { font-size: 7.9pt; color: #4b5563; line-height: 1.3; margin-top: 3pt; }
+.cover { display: block; }
+.cover .top { margin-top: 0.1in; }
+.cover h1 { font-size: 25pt; margin-bottom: 6pt; }
+.cover .by { font: 600 11pt "Segoe UI", Arial, sans-serif; color: #0f2a44; margin: 10pt 0 2pt; }
+.cover .auth { font: 9.4pt/1.45 "Segoe UI", Arial, sans-serif; color: #374151; border-left: 3px solid #1f5fa8; background: #f3f7fc; padding: 6pt 9pt; margin: 8pt 0 10pt; }
+.cover h3 { margin: 10pt 0 4pt; }
+.cover ul { font: 9.4pt/1.45 "Segoe UI", Arial, sans-serif; margin-bottom: 6pt; }
+.cover li { margin-bottom: 2pt; }
+.cover .scope { font: 9pt/1.45 "Segoe UI", Arial, sans-serif; color: #4b5563; border-top: 1px solid #d5dee8; padding-top: 6pt; margin-top: 8pt; }
+.cover .eyebrow { font: 600 9.5pt "Segoe UI", Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #1f5fa8; margin-bottom: 14pt; }
+.cover .sub { font: 400 13.5pt/1.4 "Segoe UI", Arial, sans-serif; color: #374151; max-width: 5.6in; }
+.cover .rule { height: 4px; width: 1.4in; background: #1f5fa8; margin: 22pt 0; }
+.cover .meta { font: 9.5pt/1.6 "Segoe UI", Arial, sans-serif; color: #4b5563; }
+.toc { columns: 2; column-gap: 24pt; font: 9.6pt/1.75 "Segoe UI", Arial, sans-serif; margin-top: 6pt; }
+.toc div { break-inside: avoid; }
+.toc b { color: #1f5fa8; display: inline-block; width: 20pt; }
+.lead { font-size: 11.3pt; line-height: 1.55; color: #111827; }
+.small { font-size: 8.8pt; color: #4b5563; }
+.tag { display: inline-block; font-size: 7.6pt; font-weight: 600; padding: 1pt 5pt; border-radius: 8pt; background: #e5eefa; color: #1f4f8a; letter-spacing: .03em; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+.keep { break-inside: avoid; }
+@media screen {
+  body { max-width: 8.2in; margin: 0 auto; padding: 28px 22px 60px; }
+  h2 { margin-top: 34pt; }
+  .links { font: 9.5pt "Segoe UI", Arial, sans-serif; margin: 6pt 0 0; }
+  .links a { color: #1f5fa8; }
+}
+@media print { .links { display: none; } }
+@media screen and (max-width: 640px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .two { grid-template-columns: 1fr; }
+  table { font-size: 8pt; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<section class="cover">
+  <div class="top">
+    <div class="eyebrow">Case study &middot; Software verification &middot; Supervising AI-built systems</div>
+    <h1>Proving a Trading Research Engine</h1>
+    <div class="sub">Mutation testing, known-answer (oracle) evaluation and differential testing on real market data, applied to a research engine for an options and stock trading system.</div>
+    <div class="by">Marcus Yusuf &middot; December 2026</div>
+    <div class="links"><a href="https://github.com/MarcusYusuf">GitHub profile</a> &middot; <a href="https://github.com/MarcusYusuf/mutation-harness-demo">Runnable demo of the method</a> &middot; <a href="engine-verification.pdf">Download as PDF</a></div>
+    <div class="auth"><strong>Authorship.</strong> Designed and directed by Marcus Yusuf; implemented by AI coding agents under his written rulings. He set the verification standards, the acceptance test fixed before building, and every ruling; the agents wrote the code, the checks and the planted faults. The figures in this edition were re-derived from program output, and the one claim without saved output is marked as such.</div>
+    <div class="kpis" style="max-width:6.6in">
+      <div class="kpi"><div class="v">531</div><div class="l">faults planted one at a time in the engine's decision core (11 files, 3,587 lines)</div></div>
+      <div class="kpi"><div class="v">99.4%</div><div class="l">caught: 525 of 528, leaving out 3 negative controls planted to be missed</div></div>
+      <div class="kpi"><div class="v">188 / 192</div><div class="l">checks in the audited files with a recorded failure on a planted fault</div></div>
+      <div class="kpi"><div class="v">9.2 M</div><div class="l">real option quotes re-read by an independent second route: 0 differences</div></div>
+    </div>
+    <h3>What the project demonstrates</h3>
+    <ul>
+      <li><strong>Mutation testing</strong> with rule-targeted mutants, negative controls, before-and-after control runs and a fault-by-check kill matrix.</li>
+      <li><strong>Oracle-based evaluation:</strong> 38 golden test cases whose answers were computed outside the system, in exact decimal arithmetic.</li>
+      <li><strong>Differential testing on real data:</strong> 9.2 million quotes, 1,464 sessions, 10,368 fill decisions and 25,455 dividend records, each recomputed by independent code.</li>
+      <li><strong>Point-in-time data</strong> that makes look-ahead bias impossible by construction, then proved with planted faults.</li>
+      <li><strong>Pre-registration and a hash-chained, append-only ledger</strong> against overfitting by repeated testing.</li>
+      <li><strong>Supervision of AI agents:</strong> a 308-check pre-commit gate, written rulings, and adversarial AI review whose findings were reproduced by program before they counted.</li>
+    </ul>
+    <div class="scope"><strong>Scope, stated plainly.</strong> The mutation audit covered the decision core, about 51% of the engine's 6,973 lines (3,587 / 6,973). The data-intake code and the 116 checks outside the three audited check files were not mutation-tested. Section 16 lists every limit. Left out on purpose: the system's name, strategies, formulas, data sources, broker and any money figures.</div>
+  </div>
+</section>
+
+<!-- ============================== CONTENTS ============================== -->
+<h2 style="break-before: page">Contents</h2>
+<div class="toc">
+  <div><b>1</b>Overview</div>
+  <div><b>2</b>Why research engines lie</div>
+  <div><b>3</b>The standards, set before building</div>
+  <div><b>4</b>The shape of the evaluation</div>
+  <div><b>5</b>Building in two passes</div>
+  <div><b>6</b>Known-answer evaluation</div>
+  <div><b>7</b>The mutation engine</div>
+  <div><b>8</b>Checking the checks: the kill matrix</div>
+  <div><b>9</b>The audits in numbers</div>
+  <div><b>10</b>Proof on real data by a second route</div>
+  <div><b>11</b>Nothing sees the future</div>
+  <div><b>12</b>Counting every test: the ledger</div>
+  <div><b>13</b>The verdict gate and pre-registration</div>
+  <div><b>14</b>Process discipline</div>
+  <div><b>15</b>What went wrong, and what it taught</div>
+  <div><b>16</b>Known limits, stated plainly</div>
+  <div><b>17</b>How the project got here</div>
+  <div><b>18</b>Where this method transfers</div>
+  <div><b>A</b>Worked examples of planted faults</div>
+  <div><b>B</b>Glossary</div>
+</div>
+
+<div class="box" style="margin-top:22pt">
+  <div class="t">How to read this document</div>
+  <p>Sections 1 to 4 give the problem and the overall design. Sections 6 to 9 are the core: how the engine's correctness was evaluated on made-up data with answers known in advance, and how the checks themselves were proved by planting faults on purpose (mutation testing). Section 10 covers the proofs on real data. Sections 11 to 15 cover the safeguards against the subtler ways a research engine fools its users, and the working discipline that kept the whole effort honest. Every figure in this document was produced by a program and taken from the project's own records; the one claim whose output was not saved is marked where it appears (section 8.1).</p>
+</div>
+
+<!-- ============================== 1 ============================== -->
+<h2>1. Overview</h2>
+<p class="lead">A research and testing engine for trading replays recorded market data, lets a strategy make decisions at the moments it would have made them, fills its orders as the market would have filled them, and reports what happened. Its output is a number nobody can check by eye. If the engine is subtly wrong, every decision built on it is wrong, and nothing on the screen says so.</p>
+<p>This document describes how such an engine was built so that its correctness is <strong>shown by programs, not assumed</strong>. The approach rests on five pillars:</p>
+<ol>
+  <li><strong>Known-answer evaluation.</strong> Thirty-eight made-up strategies, each run on made-up prices built to isolate one behaviour, each with its answer worked out apart from the engine, in exact decimal arithmetic (an independent oracle). The engine must reproduce every answer to the last digit.</li>
+  <li><strong>Mutation testing of the checks.</strong> A check is only trusted after it has been seen to fail. 531 deliberate faults were planted in the engine's decision core and in the checks themselves, one at a time, each in its own copy of the project, against the full check suite. 525 were caught. Each of the 6 that were not was read in the code and either closed with a stronger check or named as a limit that no check can reach.</li>
+  <li><strong>The other direction.</strong> Every check was also required to fail on at least one fault of its own meaning. Seventeen checks that no fault had failed were each given one. In the end, 188 of the 192 checks in the three audited check files had a recorded failure on a planted fault; section 8 accounts for the other four.</li>
+  <li><strong>Proof on real data by a second route.</strong> Each part of the engine that reads data was re-implemented a second, independent way (differential testing) and run over real stored market data: 9,200,806 option quotes, 1,464 trading sessions, 10,368 fill decisions, 25,455 dividend records, and more. Zero differences.</li>
+  <li><strong>Discipline.</strong> Nothing sees the future (every value carries the instant it became known); every test is registered before it runs and counted in a tamper-evident ledger; no verdict is shown until the bar is set in advance; every step gets one adversarial review by a separate AI agent session, and its findings are tested; and 308 checks must pass before any change is saved.</li>
+</ol>
+<div class="kpis">
+  <div class="kpi"><div class="v">308</div><div class="l">checks that must all pass before any save (up from 135)</div></div>
+  <div class="kpi"><div class="v">38</div><div class="l">made-up strategies with independently computed answers</div></div>
+  <div class="kpi"><div class="v">10.7 h</div><div class="l">for the final fault audit, on 6 parallel workers</div></div>
+  <div class="kpi"><div class="v">0</div><div class="l">differences in every real-data proof by a second route</div></div>
+</div>
+<p>The result is not a claim that the engine has no bugs. It is something more useful: a <strong>measured</strong> statement of how likely a bug is to get through, a list of exactly what the checks cannot see, and a process that keeps both true as the engine grows.</p>
+
+<!-- ============================== 2 ============================== -->
+<h2>2. Why research engines lie</h2>
+<p>Most failures of trading research are not dramatic crashes. They are quiet errors that make results look a little better than reality, so they survive, get trusted, and are then paid for with real money. The method in this document was built around six of them.</p>
+
+<h3>2.1 Look-ahead</h3>
+<p>The engine lets a decision use information that did not yet exist when the decision was made. It can be as small as filling an order at the very quote the decision was based on, instead of the next one; using a bar's closing price at the bar's opening time; or applying a dividend or a split before it was announced. Each makes a strategy look better than it can ever be live. Look-ahead is almost never visible in the code: one comparison written <code>&gt;=</code> where it should be <code>&gt;</code> is enough.</p>
+
+<h3>2.2 Silent arithmetic</h3>
+<p>Rounding a price before a fee is taken instead of after; a fee applied once instead of on both legs; an off-by-one in a holding period; counting weekdays instead of real trading sessions. These errors produce plausible numbers, so they are not noticed.</p>
+
+<h3>2.3 Tests that pass without testing</h3>
+<p>A test suite can be green and still prove nothing. A check can compare a value with itself, test a branch the code never reaches, or be so broad that any output satisfies it. Line coverage does not catch this; coverage says a line ran, not that a wrong line would be noticed. This is the gap that mutation testing closes (section 7).</p>
+
+<h3>2.4 Overfitting by repetition</h3>
+<p>If enough ideas are tried, some will look excellent by chance alone. If the failures are forgotten and the winners reported, the research is a machine for producing false discoveries. The defence is to register every idea before it is tested and count every test, forever (section 12), and to set the bar for success before looking at the results (section 13).</p>
+
+<h3>2.5 Data that is wrong in ways no one looked for</h3>
+<p>Market data has gaps, half days, holidays, splits, corrections, time-zone and daylight-saving quirks, and changes of regime. A test that runs on clean made-up data proves the logic but not the encounter with reality. That needs a second, independent reading of the real data (section 10).</p>
+
+<h3>2.6 The human factor</h3>
+<p>Moving fast, trusting a summary instead of the source, carrying a status forward from notes instead of looking, fixing one thing and breaking another. The last part of the method (sections 14 and 15) is about the working habits that stop these.</p>
+
+<div class="box">
+  <div class="t">The governing principle</div>
+  <p>Assume every component is wrong until a program has shown otherwise, and assume every check is useless until a program has shown it can fail.</p>
+</div>
+
+<!-- ============================== 3 ============================== -->
+<h2>3. The standards, set before building</h2>
+<p>Before any engine code was written, the project fixed a binding set of rules. They were written down in an architecture document and in a numbered record of decisions, and every later step was held to them. The ones that shaped the evaluation:</p>
+<table>
+  <tr><th style="width:27%">Standard</th><th style="width:40%">What it requires</th><th>Why</th></tr>
+  <tr><td><strong>A check counts only after it has failed on a planted fault</strong></td><td>No check is trusted on the strength of passing. Each must be shown to fail when the behaviour it guards is broken on purpose.</td><td>A check that cannot fail is decoration. This single rule is the origin of the mutation engine.</td></tr>
+  <tr><td><strong>The stage ends on known answers</strong></td><td>The engine is accepted only when made-up strategies on made-up prices give answers known beforehand, every run counted, every check failed once on a planted fault, and each part proved on real stored days read a second way.</td><td>Sets an objective finish line before the work starts, so "done" cannot drift.</td></tr>
+  <tr><td><strong>Nothing sees the future</strong></td><td>Every value says which series it belongs to and the instant it became known. A decision is shown only what was known by then; anything later stops the run with an error.</td><td>Makes look-ahead impossible by construction rather than by care.</td></tr>
+  <tr><td><strong>Every idea is registered before it is tested, and every test is counted</strong></td><td>The count can only grow. Failed tests are never removed.</td><td>The only honest defence against overfitting by repetition.</td></tr>
+  <tr><td><strong>A gate before every save</strong></td><td>All checks run before any change is saved to the version history. A failing check blocks the save. The gate's own installation is itself checked.</td><td>No change, however small, can skip verification.</td></tr>
+  <tr><td><strong>Reading data only through named doors</strong></td><td>Only a short named list of files may read data. Every other program file may use only plain modules and the guarded doors; a check fails if one opens a file or reaches around a door.</td><td>So the look-ahead guard cannot be bypassed by a shortcut.</td></tr>
+  <tr><td><strong>One thorough adversarial pass per step</strong></td><td>Each step gets one review by a separate AI agent session, briefed to break it. Each finding is tested, not trusted, and sorted once: fixed, or written down as a known limit.</td><td>Finds what the builder cannot see, without an endless loop of reviews.</td></tr>
+  <tr><td><strong>Work out the cascade of every change</strong></td><td>Before a change, write down what else it touches: files, checks, lists, stores, later stages. Check by program every effect a program can check.</td><td>Most regressions come from effects nobody listed.</td></tr>
+  <tr><td><strong>Figures come from programs</strong></td><td>A number reported is taken from a program's output or a named source, never from memory.</td><td>Reports drift from reality through retold numbers.</td></tr>
+  <tr><td><strong>Prove, then proceed</strong></td><td>A fix whose choices evidence can settle is proved without bias and carried through, not brought for opinion first.</td><td>Keeps decisions on evidence, and keeps the owner's attention for real choices.</td></tr>
+  <tr><td><strong>Make a program right before its first run</strong></td><td>Bounded loops, edge cases handled, a tiny known case first, its own time and memory limits. No try, fail and patch loops.</td><td>Verification programs that are themselves sloppy produce false confidence.</td></tr>
+</table>
+
+<!-- ============================== 4 ============================== -->
+<h2>4. The shape of the evaluation</h2>
+<p>The engine and its evaluation are arranged in layers. Data enters only through guarded doors (a restricted data access layer); a strategy is replayed on what the doors hand it; a gate runs the replay and compares it with what is expected; a ledger records everything. Around that core sit four independent lines of verification.</p>
+<figure>
+<svg viewBox="0 0 680 360" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Layers of the engine and the four lines of verification around it">
+  <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4b5563"/></marker></defs>
+  <rect x="150" y="14" width="380" height="50" rx="6" fill="#e8f0fa" stroke="#1f5fa8"/>
+  <text x="340" y="35" text-anchor="middle" font-size="13" font-weight="600" fill="#0f2a44">Stored market data</text>
+  <text x="340" y="52" text-anchor="middle" font-size="10.5" fill="#374151">checked on intake: 51 raw tables, about 6.59 billion rows</text>
+  <rect x="150" y="86" width="380" height="50" rx="6" fill="#e8f0fa" stroke="#1f5fa8"/>
+  <text x="340" y="107" text-anchor="middle" font-size="13" font-weight="600" fill="#0f2a44">Guarded doors</text>
+  <text x="340" y="124" text-anchor="middle" font-size="10.5" fill="#374151">every value stamped with the instant it became known</text>
+  <rect x="150" y="158" width="380" height="50" rx="6" fill="#e8f0fa" stroke="#1f5fa8"/>
+  <text x="340" y="179" text-anchor="middle" font-size="13" font-weight="600" fill="#0f2a44">The replay</text>
+  <text x="340" y="196" text-anchor="middle" font-size="10.5" fill="#374151">decisions, fills, holds, sizing, fees, exits</text>
+  <rect x="150" y="230" width="380" height="50" rx="6" fill="#e8f0fa" stroke="#1f5fa8"/>
+  <text x="340" y="251" text-anchor="middle" font-size="13" font-weight="600" fill="#0f2a44">The gate</text>
+  <text x="340" y="268" text-anchor="middle" font-size="10.5" fill="#374151">registers, runs, compares, withholds verdicts until bars are set</text>
+  <rect x="150" y="302" width="380" height="50" rx="6" fill="#e8f0fa" stroke="#1f5fa8"/>
+  <text x="340" y="323" text-anchor="middle" font-size="13" font-weight="600" fill="#0f2a44">The ledger</text>
+  <text x="340" y="340" text-anchor="middle" font-size="10.5" fill="#374151">every test counted, chained, fingerprinted</text>
+  <g stroke="#4b5563" stroke-width="1.4" marker-end="url(#ar)"><line x1="340" y1="64" x2="340" y2="84"/><line x1="340" y1="136" x2="340" y2="156"/><line x1="340" y1="208" x2="340" y2="228"/><line x1="340" y1="280" x2="340" y2="300"/></g>
+  <g font-size="10.5">
+    <rect x="4" y="60" width="124" height="66" rx="5" fill="#fff" stroke="#9aa9bb" stroke-dasharray="4 3"/>
+    <text x="66" y="80" text-anchor="middle" font-weight="600" fill="#0f2a44">Known answers</text><text x="66" y="96" text-anchor="middle" fill="#374151">38 made-up</text><text x="66" y="110" text-anchor="middle" fill="#374151">strategies</text>
+    <rect x="4" y="226" width="124" height="66" rx="5" fill="#fff" stroke="#9aa9bb" stroke-dasharray="4 3"/>
+    <text x="66" y="246" text-anchor="middle" font-weight="600" fill="#0f2a44">Mutation audit</text><text x="66" y="262" text-anchor="middle" fill="#374151">531 planted</text><text x="66" y="276" text-anchor="middle" fill="#374151">faults</text>
+    <rect x="552" y="60" width="124" height="66" rx="5" fill="#fff" stroke="#9aa9bb" stroke-dasharray="4 3"/>
+    <text x="614" y="80" text-anchor="middle" font-weight="600" fill="#0f2a44">Second route</text><text x="614" y="96" text-anchor="middle" fill="#374151">real data, read</text><text x="614" y="110" text-anchor="middle" fill="#374151">another way</text>
+    <rect x="552" y="226" width="124" height="66" rx="5" fill="#fff" stroke="#9aa9bb" stroke-dasharray="4 3"/>
+    <text x="614" y="246" text-anchor="middle" font-weight="600" fill="#0f2a44">Check suite</text><text x="614" y="262" text-anchor="middle" fill="#374151">308 checks, run</text><text x="614" y="276" text-anchor="middle" fill="#374151">before every save</text>
+  </g>
+  <g stroke="#9aa9bb" stroke-width="1" stroke-dasharray="3 3"><line x1="128" y1="93" x2="150" y2="183"/><line x1="128" y1="259" x2="150" y2="183"/><line x1="552" y1="93" x2="530" y2="111"/><line x1="552" y1="259" x2="530" y2="183"/></g>
+</svg>
+<figcaption><b>Figure 1.</b> The engine's layers (centre) and the four independent lines of verification around them. </figcaption>
+</figure>
+<p>The four lines are deliberately different in kind. Known answers prove the logic on cases simple enough to work by hand. The mutation audit proves that the checks would notice if the logic broke. The second route proves that the engine's encounter with messy real data matches an independent reading of the same data. The check suite keeps all of it true after every change. A defect has to get past all four to survive, and the four fail in different ways, so they rarely miss the same thing.</p>
+
+<h3>4.1 The data foundation</h3>
+<p>Before the engine existed, the stored data itself was checked on intake: five checks over 51 raw tables, about 6.59 billion rows. Data read by the engine is read only through a small number of named "door" files; every other file of the engine is forbidden, by a check that reads the code itself, from opening files or reaching around a door. When a part of the stored data had to be rebuilt, the rebuild was rehearsed first, and the real write was accepted only because its output files were byte for byte equal to the rehearsal's.</p>
+
+<!-- ============================== 5 ============================== -->
+<h2>5. Building in two passes</h2>
+<p>The engine was built thin first, then deepened. The thin build made every part exist end to end in its simplest form, with three made-up strategies run through the whole path. Only then was each part deepened, one at a time, in nine parts. Every part, thin or deep, went through the same pipeline before it could be saved:</p>
+<figure>
+<svg viewBox="0 0 680 120" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The pipeline every part went through">
+  <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4b5563"/></marker></defs>
+  <g font-size="10.5" text-anchor="middle">
+    <rect x="2" y="20" width="76" height="56" rx="5" fill="#0f2a44"/><text x="40" y="44" fill="#fff" font-weight="600">Written</text><text x="40" y="60" fill="#dbe6f3">plan</text>
+    <rect x="88" y="20" width="76" height="56" rx="5" fill="#1f5fa8"/><text x="126" y="44" fill="#fff" font-weight="600">Cascade</text><text x="126" y="60" fill="#dbe6f3">listed</text>
+    <rect x="174" y="20" width="76" height="56" rx="5" fill="#1f5fa8"/><text x="212" y="44" fill="#fff" font-weight="600">Build +</text><text x="212" y="60" fill="#dbe6f3">checks</text>
+    <rect x="260" y="20" width="76" height="56" rx="5" fill="#1f5fa8"/><text x="298" y="44" fill="#fff" font-weight="600">Adversarial</text><text x="298" y="60" fill="#dbe6f3">review</text>
+    <rect x="346" y="20" width="76" height="56" rx="5" fill="#1f5fa8"/><text x="384" y="44" fill="#fff" font-weight="600">Mutation</text><text x="384" y="60" fill="#dbe6f3">audit</text>
+    <rect x="432" y="20" width="76" height="56" rx="5" fill="#1f5fa8"/><text x="470" y="44" fill="#fff" font-weight="600">Second</text><text x="470" y="60" fill="#dbe6f3">route</text>
+    <rect x="518" y="20" width="76" height="56" rx="5" fill="#1f5fa8"/><text x="556" y="44" fill="#fff" font-weight="600">Full</text><text x="556" y="60" fill="#dbe6f3">gate</text>
+    <rect x="604" y="20" width="74" height="56" rx="5" fill="#0f2a44"/><text x="641" y="44" fill="#fff" font-weight="600">Saved</text><text x="641" y="60" fill="#dbe6f3">on approval</text>
+  </g>
+  <g stroke="#4b5563" stroke-width="1.3" marker-end="url(#ar2)"><line x1="78" y1="48" x2="86" y2="48"/><line x1="164" y1="48" x2="172" y2="48"/><line x1="250" y1="48" x2="258" y2="48"/><line x1="336" y1="48" x2="344" y2="48"/><line x1="422" y1="48" x2="430" y2="48"/><line x1="508" y1="48" x2="516" y2="48"/><line x1="594" y1="48" x2="602" y2="48"/></g>
+  <text x="340" y="104" text-anchor="middle" font-size="10" fill="#4b5563">Each finding of the review and each miss of the audit becomes a new check, which must itself be seen to fail before it counts.</text>
+</svg>
+<figcaption><b>Figure 2.</b> The pipeline of one part. The plan for all nine deep parts was written and accepted as one document first, with its open questions settled one at a time, so the build could run straight through without redesign.</figcaption>
+</figure>
+<p>The nine deep parts, described by function only:</p>
+<table>
+  <tr><th style="width:9%">Part</th><th>What it added</th><th style="width:32%">Its proof on real data</th></tr>
+  <tr><td>1</td><td>The option data door: reads exactly the stored day it is pointed at, several symbols in one read, cut to the strategy's needs after every guard.</td><td>33 days, 9,200,806 quotes: 0 problems; about 9 times faster</td></tr>
+  <tr><td>2</td><td>The door for interest rates and dividends, each stamped with when it became known.</td><td>All stored days of rates, 25,455 dividends: 0 problems</td></tr>
+  <tr><td>3</td><td>The market measures a strategy may use, each derived through the look-ahead guard.</td><td>24 days, 12,787 contracts: 0 differences</td></tr>
+  <tr><td>4</td><td>The full strategy language, read and checked; records the replay cannot yet run are refused before they are counted.</td><td>(reads no data)</td></tr>
+  <tr><td>5</td><td>The calendar and multi-session holds, counted in real trading sessions, never weekdays.</td><td>1,464 sessions against the exchange's rules and the stored days: 0 problems</td></tr>
+  <tr><td>6</td><td>The full replay: multiple trades, ranking, sizing from available cash, fees, profit and loss exits.</td><td>10,368 fill decisions: 0 differences</td></tr>
+  <tr><td>7</td><td>The ledger's result files: each run's whole result kept once, fingerprinted, orphans detected.</td><td>(reads no data)</td></tr>
+  <tr><td>8</td><td>The test gate: verdicts withheld until bars are set, held-back data refused, families of ideas, cost regimes.</td><td>Cost level measured on every stored day</td></tr>
+  <tr><td>9</td><td>Memory and time: the replay reads and keeps less, so the largest test fits within a 4 GB limit.</td><td>New read equal to the old byte for byte</td></tr>
+</table>
+
+<!-- ============================== 6 ============================== -->
+<h2>6. Known-answer evaluation</h2>
+<p>The first question about an engine is whether its logic gives the right answer. Real data cannot answer it, because nobody knows the right answer for real data. So the project built <strong>planted strategies</strong> (golden test cases with an independent oracle): made-up strategies run on made-up prices, each designed so that the correct result can be worked out by hand.</p>
+
+<h3>6.1 What a planted strategy is</h3>
+<p>Each planted strategy is a small, complete record in the same language as a real one, carrying four things:</p>
+<ul>
+  <li><strong>Its rules</strong>: when to enter, which contract to pick, how many to buy, when to exit.</li>
+  <li><strong>Its made-up market</strong>: the prices, the trading sessions, half days, interest rates, dividends, fees and starting cash, all invented and all small enough to reason about.</li>
+  <li><strong>Its known answer</strong>: every trade it must make, at what price, with what fees, and the resulting figures, worked out apart from the engine, using exact decimal arithmetic rather than floating point.</li>
+  <li><strong>A mark that it is planted</strong>, so it is counted apart from real research and can never be mistaken for it.</li>
+</ul>
+<p>Each one isolates one behaviour, so that if it fails, the failure points at one place. Thirty-eight were built: three for the thin build and thirty-five for the stage's proof, one for every kind of case the plan named. Grouped by what they test:</p>
+<table>
+  <tr><th style="width:30%">Area</th><th>Cases covered (each its own planted strategy)</th></tr>
+  <tr><td>Calendar</td><td>A thin trading day and its miss; a half day; holds over a weekend, over a closed weekday, to the longest hold allowed, into a missing day, and across a data line where history was adjusted.</td></tr>
+  <tr><td>Contracts</td><td>A contract expiring inside the hold; a held contract with no quote on its last day; the edges of the allowed range of contracts, both ways; ranking that changes which contract is picked.</td></tr>
+  <tr><td>Market measures</td><td>Each measure's conditions met and not met; a limit met exactly at its boundary and missed just past it; a value that compares two symbols; a minimum count of bars met and not met.</td></tr>
+  <tr><td>Rates and dividends</td><td>Its own interest rate, its own dividend, and a dividend not yet announced, which must not be counted.</td></tr>
+  <tr><td>Sizing and cash</td><td>Sizing on two different starting amounts; two candidates when the cash pays for only one; two round trips on one symbol; the cash from one trade sizing the next; a miss that must not use up a trip; an account holding a trade that sold at no price.</td></tr>
+  <tr><td>Exits</td><td>A profit line and a loss line, each with and without a stop; a price too old to be judged; a profit line crossed on the second session of a three-session hold.</td></tr>
+  <tr><td>Costs</td><td>The three cost regimes around a measured change in the market's cost level: before, from, and across.</td></tr>
+  <tr><td>Lineage</td><td>A family of three strategies by parentage, so the count of related ideas is tested.</td></tr>
+</table>
+
+<h3>6.2 How the answers were made trustworthy</h3>
+<ul>
+  <li><strong>Worked apart from the engine.</strong> The known answers were computed independently of the engine and in exact decimals, never by running the engine and copying its output. An answer copied from the engine proves only that the engine agrees with itself.</li>
+  <li><strong>Written whole and verified.</strong> The records were produced by a program, dry-run first on copies, then written in full and checked byte for byte and by cryptographic fingerprint. A record changed after it was written is detected.</li>
+  <li><strong>Laid out one item a line,</strong> so a reviewer can read every price and every expected figure.</li>
+  <li><strong>Reviewed for weakness before use.</strong> A reviewer looked for records that would pass even if the engine were wrong; those were strengthened before the records were written.</li>
+  <li><strong>Free of coincidences.</strong> A lesson learned the hard way (section 15): if two different quantities in a made-up market happen to be equal, a fault that confuses them is invisible.</li>
+</ul>
+
+<h3>6.3 Running them through the real path</h3>
+<p>The planted strategies are not run by a side test harness. Each is <strong>registered and run through the same gate and the same ledger as real research</strong>, one at a time, in a fixed order. A strategy with a profit or loss line is replayed twice, once with its lines and once with its time exit only, and each replay is its own counted run. All of them passed: 81 ledger entries, 43 counted planted runs, 36 families, no real run.</p>
+
+<h3>6.4 Testing the planted strategies themselves</h3>
+<p>Known answers are only as good as their power to notice a wrong engine. So each of the 24 new faults planted for the proof was run alone against every planted strategy. 23 were caught by at least one known answer. The 24th, a fill allowed twice the permitted delay, cannot change any answer, because the replay by design reads only the quotes within one recording step of a decision; it was left to the check suite, which does catch it.</p>
+
+<!-- ============================== 7 ============================== -->
+<h2>7. The mutation engine</h2>
+<p class="lead">Known answers show that the engine is right today. The mutation engine answers a harder question: if the engine became wrong tomorrow, would anything notice?</p>
+
+<h3>7.1 The idea</h3>
+<p>Mutation testing measures a test suite by the faults it catches, not by the lines it runs. A small, deliberate fault, a <strong>mutant</strong>, is planted in the code. The whole check suite is run. If at least one check fails, the mutant is <strong>caught</strong>. If every check still passes, the suite has a blind spot exactly where the mutant sits: either a check is weak, or the fault cannot change anything that matters. Both are worth knowing, and the second must be proved, not assumed.</p>
+<p>Generic mutation tools flip operators at random and produce thousands of mutants, most of them uninteresting. The mutation engine here was built differently: <strong>every fault is written individually, named by what it breaks, and aimed at a rule</strong>. No automated mutation tool was used. Each fault is a statement: "if the engine made this mistake, which rule would be broken, and would we know?"</p>
+
+<h3>7.2 What a fault looks like</h3>
+<p>A fault is a precise text replacement in one file: an exact original fragment and the wrong fragment that replaces it, with a name that says what the mistake means. A representative spread, described generically:</p>
+<table>
+  <tr><th style="width:30%">Kind of fault</th><th>Example of the mistake it plants</th></tr>
+  <tr><td>Look-ahead</td><td>A fill at the decision's own instant instead of the next quote; values built from bars of a later minute; a dividend treated as known on its declaration day, before its stamp.</td></tr>
+  <tr><td>Boundary shifted</td><td>A loss level met exactly treated as not touched; a bar exactly one minute old refused; an exit allowed one decision moment past the end of the session.</td></tr>
+  <tr><td>Time and age</td><td>A trading morning opened half a minute early; an interest rate three sessions old handed out; a fill twice the permitted delay allowed.</td></tr>
+  <tr><td>Guard removed</td><td>A real strategy registered or run while the verdict bars are still empty; made-up prices not checked when a planted strategy is registered.</td></tr>
+  <tr><td>Arithmetic</td><td>A regulatory fee left out; a sale's fee left out of the money returned; money not rounded to the cent; a rate read as a percentage instead of a fraction; a year counted as 360 days.</td></tr>
+  <tr><td>Type confusion</td><td>The boolean <code>true</code> accepted as the number 1; <code>1.0</code> accepted as a whole count; "not a number" and infinity let through.</td></tr>
+  <tr><td>Calendar</td><td>A weekday calendar used, so a holiday counts as a session; a half day's afternoon served; one stray minute making a thin day look full.</td></tr>
+  <tr><td>State and counting</td><td>A symbol bought again at the moment it was sold; a missed entry using up a round trip; a session read again after it was walked.</td></tr>
+  <tr><td>Integrity</td><td>The ledger's chain not checked; a changed result file read as good; no orphan named; the ledger's lock not taken.</td></tr>
+  <tr><td>The checks themselves</td><td>The list of forbidden calls shortened; the engine's files dropped from the list of guarded doors; a search for a forbidden name skipped.</td></tr>
+</table>
+<p>That last row matters. 28 of the 531 faults were planted <strong>in the check files themselves</strong>, the checks that guard the architecture: which files may read data, which calls are forbidden, which imports are allowed. A mutation audit that only mutates the product leaves its own guards unproved.</p>
+
+<h3>7.3 How one audit runs</h3>
+<figure>
+<svg viewBox="0 0 680 300" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The flow of one mutation audit">
+  <defs><marker id="ar3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4b5563"/></marker></defs>
+  <g font-size="10.5" text-anchor="middle">
+    <rect x="10" y="10" width="150" height="54" rx="5" fill="#0f2a44"/><text x="85" y="33" fill="#fff" font-weight="600">Frozen snapshot</text><text x="85" y="49" fill="#dbe6f3">of the whole project</text>
+    <rect x="10" y="88" width="150" height="54" rx="5" fill="#1f5fa8"/><text x="85" y="111" fill="#fff" font-weight="600">Every fault planted</text><text x="85" y="127" fill="#dbe6f3">once and compiled</text>
+    <rect x="10" y="166" width="150" height="54" rx="5" fill="#1f5fa8"/><text x="85" y="189" fill="#fff" font-weight="600">Control run</text><text x="85" y="205" fill="#dbe6f3">unchanged copy passes</text>
+    <rect x="220" y="88" width="190" height="132" rx="6" fill="#e8f0fa" stroke="#1f5fa8"/>
+    <text x="315" y="110" fill="#0f2a44" font-weight="600">For each fault, in parallel</text>
+    <text x="315" y="132" fill="#374151">fresh copy of the snapshot</text>
+    <text x="315" y="150" fill="#374151">plant this one fault</text>
+    <text x="315" y="168" fill="#374151">run every check</text>
+    <text x="315" y="186" fill="#374151">own memory and time limit</text>
+    <text x="315" y="204" fill="#374151">record every failing check</text>
+    <rect x="470" y="40" width="200" height="44" rx="5" fill="#e6f4ea" stroke="#2f7d46"/><text x="570" y="59" fill="#1e5631" font-weight="600">Caught</text><text x="570" y="74" fill="#1e5631">at least one check failed</text>
+    <rect x="470" y="100" width="200" height="44" rx="5" fill="#fdf1e4" stroke="#b5651d"/><text x="570" y="119" fill="#7a3f0c" font-weight="600">Missed</text><text x="570" y="134" fill="#7a3f0c">read in code and check</text>
+    <rect x="470" y="160" width="200" height="44" rx="5" fill="#f1f3f5" stroke="#6b7280"/><text x="570" y="179" fill="#374151" font-weight="600">Hit its own limit</text><text x="570" y="194" fill="#374151">run again, never guessed</text>
+    <rect x="220" y="240" width="190" height="50" rx="5" fill="#0f2a44"/><text x="315" y="261" fill="#fff" font-weight="600">Control run again</text><text x="315" y="277" fill="#dbe6f3">project compared with snapshot</text>
+  </g>
+  <g stroke="#4b5563" stroke-width="1.3" fill="none" marker-end="url(#ar3)">
+    <line x1="85" y1="64" x2="85" y2="86"/><line x1="85" y1="142" x2="85" y2="164"/>
+    <path d="M160,193 L218,160"/>
+    <path d="M410,130 L468,64"/><path d="M410,145 L468,122"/><path d="M410,165 L468,180"/>
+    <line x1="315" y1="220" x2="315" y2="238"/>
+  </g>
+</svg>
+<figcaption><b>Figure 3.</b> One audit. The snapshot is taken once, so every fault is judged against exactly the same project. Results are written per fault as each run ends, so an interrupted audit resumes where it stopped.</figcaption>
+</figure>
+<p>The details are where audits usually go wrong, so each one was fixed in the audit program itself:</p>
+<ul>
+  <li><strong>A frozen snapshot.</strong> The project is copied once at the start, together with the real ledger and its result files, read only. Every fault is planted in its own fresh copy of that snapshot, never in the live project. At the end, the live project is compared with the snapshot to prove nothing changed while the audit ran.</li>
+  <li><strong>A fault lands in exactly one place.</strong> Before any check runs, every fault is planted once and compiled. A fault whose original text appears zero times or more than once in its file, or whose result does not compile, or whose replacement equals the original, stops the audit with its name. A mutant that silently failed to apply would be counted as "caught" by a broken file, or "missed" when it was never there.</li>
+  <li><strong>A control run, before and after.</strong> The unchanged snapshot must pass every check that a copy can run. Three checks cannot run in a copy: two need the version history, which a copy does not have, and one inspects a folder of retired programs that the copies do not hold. All three pass on the real project, where the save gate runs them before every save. If the control fails, every verdict is meaningless, so the control is the first thing read.</li>
+  <li><strong>Every failing check recorded.</strong> Not just "caught", but which checks failed, for every fault. That list is what makes the reverse direction possible (section 8).</li>
+  <li><strong>Bounded.</strong> Each run has its own memory limit (600 MB) and time limit (900 seconds), watched every half second from inside the run, plus an outer backstop. Six runs at a time. No new run starts after a total time cap. A run that ends without a clean verdict, at its own limit or otherwise, is <strong>not</strong> counted as caught: it is marked and run again. In the final audit, 19 runs ended that way (12 at their own time limit) and were run again to a real verdict: 18 caught, 1 missed.</li>
+  <li><strong>Restart-safe.</strong> Each verdict is written as its run ends; a restart on the same snapshot skips the faults already judged.</li>
+</ul>
+
+<h3>7.4 Reading the misses</h3>
+<p>A caught fault needs no further thought. A missed fault always gets a full reading, in the code and in the checks, and ends in exactly one of four places:</p>
+<table>
+  <tr><th style="width:24%">Finding</th><th style="width:38%">What it means</th><th>What is done</th></tr>
+  <tr><td><strong>Weak check</strong></td><td>A check covers the rule but would pass with the fault in place.</td><td>The check is mended or a new one written, and the fault is planted again, alone, to prove the mended check catches it.</td></tr>
+  <tr><td><strong>Unreachable</strong></td><td>No input the engine can receive makes the fault change anything (an "equivalent mutant").</td><td>Named as a known limit, with the reason. Where possible, a check guards the condition that makes it unreachable, so if the code later changes and the fault becomes reachable, a check fails.</td></tr>
+  <tr><td><strong>Lost its meaning</strong></td><td>The code moved since the fault was written, so the replacement no longer plants the mistake it is named for.</td><td>The fault is written again with the same meaning on today's code. Faults of code that no longer exists are retired by name.</td></tr>
+  <tr><td><strong>Planted on purpose</strong></td><td>A known limit, expected to be missed.</td><td>Kept in every audit as a negative control. If one were ever reported caught, the audit itself would be suspect.</td></tr>
+</table>
+
+<h3>7.5 One growing set of faults</h3>
+<p>Each part had its own audit, scoped to the files that part changed, so it could run in an hour or two rather than a night. The final audit took the union of every fault any earlier audit had listed, in its latest wording, removed the 11 faults whose code no longer exists, rewrote the ones whose code had moved, and added the faults written for the stage's proof. The faults are therefore a <strong>regression suite of mistakes</strong>: every mistake anyone ever thought worth planting is planted again against the final engine.</p>
+<p>The final audit's scope is the engine's <strong>decision core</strong>: 11 files, 3,587 of the engine's 6,973 lines (51%). The other 3,386 lines (the data-intake code, the older bar doors, the price scale and the settings reader) received no planted faults. They have checks of their own, but those checks were not part of the mutation audit (section 16).</p>
+
+<!-- ============================== 8 ============================== -->
+<h2>8. Checking the checks: the kill matrix</h2>
+<p>Mutation testing is usually run in one direction: do the checks catch the faults? The project ran it in both. The second direction asks: <strong>does every check catch some fault?</strong> Because every failing check was recorded for every fault, the audit produces a full fault-by-check kill matrix, and each column can be read. A check that no fault ever fails may be checking nothing. It passes today, and it would pass if its rule were broken.</p>
+
+<h3>8.1 The first pass</h3>
+<p>Because every failing check was recorded for every fault, it was possible to list, for each of the 191 checks then in the three check files the audit targets (192 today), how many faults failed it. Seventeen checks had been failed by no fault. Each was given a new fault <strong>of its own meaning</strong>: a mistake in exactly the rule that check exists to guard. Planted alone, 16 of the 17 were each caught by the very check they were written for.</p>
+<p>The 17th check verifies that every file in the checks folder is named so that the test runner finds it. It was missed because the audit's copies hold only three files of that folder, so the check had nothing to find. It was proved on copies that hold the real files: as written, the check passes; with its exclusion removed, it fails and names the file; and a check file given a name the runner would not find is named too. The output of this proof was not saved, so it is reported here as a claim, not a recorded result.</p>
+
+<h3>8.2 The reviewer's finding</h3>
+<p>The adversarial review of this step found a real weakness in the counting itself: "failed by some fault" included checks that were failed only by <strong>catastrophic</strong> faults, faults that break the whole data read or the whole replay and so fail dozens of checks at once. Such a check has not shown that it can detect a fault in its own rule; it has only shown it notices when everything is broken.</p>
+<p>Twelve checks were in that position. For nine, the wide fault that failed them was in fact a fault of their own meaning, wide only because their rule sits under every replay. The other three were each given a new, narrow fault of their own meaning, planted alone, and each was caught by its own check. After this, the statement could be made without qualification:</p>
+<div class="box">
+  <div class="t">Result, stated exactly</div>
+  <p>Of the 192 checks in the three audited check files, <strong>188 have a recorded failure on a planted fault of their own meaning</strong>. Of the other four, two need the version history and one needs a folder the audit copies do not hold, so none of the three can run in a copy; the fourth, the check that the runner finds every check file, was proved on special copies whose output was not saved.</p>
+  <p>The save gate runs <strong>308</strong> checks in all. The <strong>116</strong> in its other 16 check files were outside the mutation audit. Many carry their own bad-input tests, which prove the code refuses bad data, but none has yet been shown to fail when the code it guards is broken.</p>
+</div>
+
+<h3>8.3 What the distribution says</h3>
+<figure>
+<svg viewBox="0 0 680 250" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How many checks caught each fault">
+  <g font-size="10.5" fill="#374151">
+    <line x1="150" y1="20" x2="150" y2="210" stroke="#9aa9bb"/>
+    <text x="140" y="45" text-anchor="end">exactly 1 check</text>
+    <rect x="152" y="30" width="420" height="24" rx="3" fill="#1f5fa8"/><text x="578" y="47" fill="#0f2a44" font-weight="600">324 (62%)</text>
+    <text x="140" y="83" text-anchor="end">2 to 3 checks</text>
+    <rect x="152" y="68" width="134.8" height="24" rx="3" fill="#1f5fa8"/><text x="292" y="85" fill="#0f2a44" font-weight="600">104 (20%)</text>
+    <text x="140" y="121" text-anchor="end">4 to 10 checks</text>
+    <rect x="152" y="106" width="88.1" height="24" rx="3" fill="#1f5fa8"/><text x="246" y="123" fill="#0f2a44" font-weight="600">68 (13%)</text>
+    <text x="140" y="159" text-anchor="end">11 to 50 checks</text>
+    <rect x="152" y="144" width="16.9" height="24" rx="3" fill="#1f5fa8"/><text x="175" y="161" fill="#0f2a44" font-weight="600">13 (2%)</text>
+    <text x="140" y="197" text-anchor="end">51 or more</text>
+    <rect x="152" y="182" width="20.7" height="24" rx="3" fill="#1f5fa8"/><text x="179" y="199" fill="#0f2a44" font-weight="600">16 (3%)</text>
+    <text x="360" y="240" text-anchor="middle" font-size="10">Number of caught faults (of 525), by how many checks failed on each</text>
+  </g>
+</svg>
+<figcaption><b>Figure 4.</b> For each of the 525 caught faults in the final audit, how many checks failed. The median is 1; the widest fault failed 86 checks.</figcaption>
+</figure>
+<p>Most faults were caught by exactly one check. That is a sign of <strong>precise</strong> checks: each guards its own rule, and a mistake in that rule trips that check and not a crowd of others. It is also a warning. A fault caught by a single check depends entirely on that check; weaken it, and the fault walks through. This is why the reverse direction is not optional: when most faults have one guardian, every guardian must be proved.</p>
+
+<!-- ============================== 9 ============================== -->
+<h2>9. The audits in numbers</h2>
+<figure>
+<svg viewBox="0 0 680 330" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Faults planted and caught in each audit">
+  <g font-size="10.5" fill="#374151">
+    <line x1="140" y1="10" x2="140" y2="290" stroke="#9aa9bb"/>
+    <!-- scale: 531 -> 440px ; px per fault = 0.8286 -->
+    <text x="132" y="27" text-anchor="end">Thin build</text><rect x="142" y="14" width="79.5" height="20" fill="#1f5fa8"/><rect x="221.5" y="14" width="2" height="20" fill="#d9822b"/><text x="230" y="29" font-weight="600" fill="#0f2a44">96 of 97</text>
+    <text x="132" y="57" text-anchor="end">Part 1</text><rect x="142" y="44" width="108.5" height="20" fill="#1f5fa8"/><rect x="250.5" y="44" width="2" height="20" fill="#d9822b"/><text x="259" y="59" font-weight="600" fill="#0f2a44">131 of 132</text>
+    <text x="132" y="87" text-anchor="end">Part 2</text><rect x="142" y="74" width="144.2" height="20" fill="#1f5fa8"/><rect x="286.2" y="74" width="2" height="20" fill="#d9822b"/><text x="295" y="89" font-weight="600" fill="#0f2a44">174 of 175</text>
+    <text x="132" y="117" text-anchor="end">Part 3</text><rect x="142" y="104" width="202.2" height="20" fill="#1f5fa8"/><rect x="344.2" y="104" width="2.5" height="20" fill="#d9822b"/><text x="353" y="119" font-weight="600" fill="#0f2a44">244 of 246</text>
+    <text x="132" y="147" text-anchor="end">Part 4</text><rect x="142" y="134" width="94.5" height="20" fill="#1f5fa8"/><text x="243" y="149" font-weight="600" fill="#0f2a44">114 of 114</text>
+    <text x="132" y="177" text-anchor="end">Part 5</text><rect x="142" y="164" width="87" height="20" fill="#1f5fa8"/><text x="236" y="179" font-weight="600" fill="#0f2a44">105 of 105</text>
+    <text x="132" y="207" text-anchor="end">Part 6</text><rect x="142" y="194" width="145.8" height="20" fill="#1f5fa8"/><text x="294" y="209" font-weight="600" fill="#0f2a44">176 of 176</text>
+    <text x="132" y="237" text-anchor="end">Parts 7 to 9</text><rect x="142" y="224" width="198.9" height="20" fill="#1f5fa8"/><rect x="340.9" y="224" width="2.5" height="20" fill="#d9822b"/><text x="350" y="239" font-weight="600" fill="#0f2a44">240 of 242</text>
+    <text x="132" y="272" text-anchor="end" font-weight="600" fill="#0f2a44">Final audit</text><rect x="142" y="256" width="435" height="26" fill="#0f2a44"/><rect x="577" y="256" width="5" height="26" fill="#d9822b"/><text x="590" y="274" font-weight="600" fill="#0f2a44">525 of 531</text>
+    <rect x="150" y="304" width="12" height="10" fill="#1f5fa8"/><text x="168" y="313">caught</text>
+    <rect x="230" y="304" width="12" height="10" fill="#d9822b"/><text x="248" y="313">not caught (each read and explained; see table)</text>
+  </g>
+</svg>
+<figcaption><b>Figure 5.</b> Faults planted and caught in each audit. Bar length is the number of faults planted. Part audits are scoped to the files the part changed; the final audit plants every fault again against the final code of the decision core.</figcaption>
+</figure>
+<table>
+  <tr><th>Audit</th><th class="n">Planted</th><th class="n">Caught</th><th>The misses, and what became of them</th></tr>
+  <tr><td>Thin build</td><td class="n">97</td><td class="n">96</td><td>One known limit, planted on purpose as a negative control.</td></tr>
+  <tr><td>Part 1</td><td class="n">132</td><td class="n">131</td><td>The same negative control.</td></tr>
+  <tr><td>Part 2</td><td class="n">175</td><td class="n">174</td><td>The same negative control.</td></tr>
+  <tr><td>Part 3</td><td class="n">246</td><td class="n">244</td><td>The negative control, and one real miss: a fault in the age of an interest rate, invisible because in the made-up calendar the age happened to equal another quantity (section 15). A new check was written; the fault planted alone was caught.</td></tr>
+  <tr><td>Part 4</td><td class="n">114</td><td class="n">114</td><td>None.</td></tr>
+  <tr><td>Part 5</td><td class="n">105</td><td class="n">105</td><td>None. The first run's time cap was set too tight and left 3 faults unrun; they were run alone and all 3 caught.</td></tr>
+  <tr><td>Part 6</td><td class="n">176</td><td class="n">176</td><td>None.</td></tr>
+  <tr><td>Parts 7 to 9</td><td class="n">242</td><td class="n">240</td><td>Two unreachable by any check, each named a known limit with a check guarding what makes it so.</td></tr>
+  <tr><td><strong>Final audit (decision core)</strong></td><td class="n"><strong>531</strong></td><td class="n"><strong>525</strong></td><td>Three known limits planted on purpose; one weak check (mended, then caught alone); one fault no run can reach; one fault that had lost its meaning after a later change (rewritten with its meaning, then caught alone).</td></tr>
+</table>
+<div class="box"><div class="t">The mutation score, worked out</div><p>525 caught of 531 planted is 98.9%. Three of the six misses are negative controls, planted to be missed, so the score over faults meant to be caught is 525 / (531 - 3) = 525 / 528 = <strong>99.4%</strong>. Of the other three misses, two were closed (a mended check, a rewritten fault) and caught when planted again alone; one cannot be reached by any run and is named as a limit.</p></div>
+<p>The final audit ran for 644 minutes (about 10.7 hours) on six workers. Its 531 faults were spread across the decision core roughly in proportion to how much each part decides: the replay received the most (99), then the test gate (85), the strategy reader (76), the market measures (67), the option data door (43), the ledger (38), the rate and dividend door (32), the entry point (25), the sizing and account measures (23), the look-ahead guard (14) and the data catalog (1), plus the 28 in the check files themselves.</p>
+
+<h3>9.1 Growth of the check suite</h3>
+<figure>
+<svg viewBox="0 0 680 230" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Number of checks run before every save, over the build">
+  <g font-size="9.6" fill="#374151" text-anchor="middle">
+    <line x1="30" y1="190" x2="670" y2="190" stroke="#9aa9bb"/>
+    <!-- 308 -> 160px ; scale 0.5195 -->
+    <rect x="40" y="119.9" width="48" height="70.1" fill="#9db8db"/><text x="64" y="114">135</text><text x="64" y="204">Before</text><text x="64" y="216">engine</text>
+    <rect x="103" y="91.8" width="48" height="98.2" fill="#1f5fa8"/><text x="127" y="86">189</text><text x="127" y="204">Thin</text><text x="127" y="216">build</text>
+    <rect x="166" y="83.5" width="48" height="106.5" fill="#1f5fa8"/><text x="190" y="78">205</text><text x="190" y="204">Part 1</text>
+    <rect x="229" y="78.8" width="48" height="111.2" fill="#1f5fa8"/><text x="253" y="73">214</text><text x="253" y="204">Part 2</text>
+    <rect x="292" y="71" width="48" height="119" fill="#1f5fa8"/><text x="316" y="65">229</text><text x="316" y="204">Part 3</text>
+    <rect x="355" y="67.4" width="48" height="122.6" fill="#1f5fa8"/><text x="379" y="62">236</text><text x="379" y="204">Part 4</text>
+    <rect x="418" y="59.6" width="48" height="130.4" fill="#1f5fa8"/><text x="442" y="54">251</text><text x="442" y="204">Part 5</text>
+    <rect x="481" y="49.7" width="48" height="140.3" fill="#1f5fa8"/><text x="505" y="44">270</text><text x="505" y="204">Part 6</text>
+    <rect x="544" y="30.5" width="48" height="159.5" fill="#1f5fa8"/><text x="568" y="25">307</text><text x="568" y="204">Parts</text><text x="568" y="216">7 to 9</text>
+    <rect x="607" y="30" width="48" height="160" fill="#0f2a44"/><text x="631" y="25">308</text><text x="631" y="204">Proof</text>
+  </g>
+</svg>
+<figcaption><b>Figure 6.</b> Checks run by the save gate at each saved stage. Every check added was itself required to fail on a planted fault before it counted. A full run of the gate takes about six minutes.</figcaption>
+</figure>
+
+<!-- ============================== 10 ============================== -->
+<h2>10. Proof on real data by a second route</h2>
+<p>Known answers prove the logic on clean, invented cases. They cannot prove that the engine reads real data correctly, because real data has shapes nobody thought to invent. For that, each part that reads data was proved on real stored days by a <strong>second route</strong> (differential testing): an independent program that computes the same thing a different way, compared value by value with the engine. Agreement between two methods that share no code is strong evidence; disagreement points straight at a defect in one of them.</p>
+
+<h3>10.1 The proofs</h3>
+<table>
+  <tr><th style="width:25%">What was proved</th><th>The second route</th><th style="width:26%">Size</th><th class="n">Result</th></tr>
+  <tr><td>The option data door</td><td>The door's cut view compared with a plain read of the stored folder, and the cut read with the uncut read</td><td>33 days, 264 symbol-days, 9,200,806 quotes</td><td class="n">0 problems</td></tr>
+  <tr><td>The door's refusals</td><td>Every case the door refuses, read a second way</td><td>30 symbol-days</td><td class="n">0 problems</td></tr>
+  <tr><td>Rates and dividends, and when each became known</td><td>Each value and its known-at stamp worked out again outside the engine; the stamping rule itself proved two ways</td><td>All stored days; 25,455 dividends on 6,116 symbol-days</td><td class="n">0 problems</td></tr>
+  <tr><td>The market measures</td><td>Each measure recomputed outside the engine, in exact decimals</td><td>24 days, 125 symbol-days; 14,474 and 556 values of two measures; 2,297 splits</td><td class="n">0 problems</td></tr>
+  <tr><td>The calendar of sessions</td><td>Against the exchange's published rules, and against the stored day folders</td><td>1,464 sessions; 58 closed weekdays; 708 stored days</td><td class="n">0 problems</td></tr>
+  <tr><td>The fill rule</td><td>Every fill decision recomputed from the raw quotes</td><td>27 days, 648 contracts, 10,368 decisions</td><td class="n">0 differences</td></tr>
+  <tr><td>Reading less to save memory</td><td>The new reduced read against the old full read</td><td>6 replays on 7 made-up days of real sizes; about 150 random runs by the reviewer</td><td class="n">byte for byte equal</td></tr>
+</table>
+
+<h3>10.2 What the second route found</h3>
+<p>A second route earns its keep when it disagrees. Two examples from this project:</p>
+<div class="box warn">
+  <div class="t">The daylight-saving hour</div>
+  <p>The rule for when a dividend became known was first written as a fixed clock time after its declaration. A program that worked the stamp out independently found the rule one hour wrong on 6 dividends, all declared on a day the clocks changed. The rule was rewritten in terms of the time-zone rules themselves, and proved two different ways before it was accepted. A one-hour look-ahead on a handful of records is exactly the kind of defect no reviewer finds by reading.</p>
+</div>
+<div class="box warn">
+  <div class="t">Weekdays are not sessions</div>
+  <p>The proof of the calendar counted, over all stored days, how many would land on the wrong day if a multi-session hold were counted in weekdays instead of real trading sessions: 107. The engine counts sessions from the exchange's own calendar; the proof confirmed it on every stored day, including the 36 holds that meet a session missing from the store (those are refused and listed, never filled in by guess).</p>
+</div>
+<p>The proofs also check themselves. In one rerun, a proof reported 264 differences. Reading them showed that one of its three comparisons, written to compare the last saved door with the working one, had become a comparison of one file with itself after the save, and its differences were artefacts of the comparison. It was fixed and run again to its end: 0 problems. A verification program gets the same suspicion as the thing it verifies.</p>
+
+<h3>10.3 Measured, not assumed: memory</h3>
+<p>The largest test in prospect, one strategy over every symbol, was measured before it was ever run. One read of a session for the full set of symbols ran out of memory on every sampled day of the recent data. Instead of buying memory, the replay was changed to read 25 symbols at a time and keep only what a decision can use: the quotes within one recording step of a decision moment, and every quote of a contract it holds. That change is invisible to results, so it was proved to be: byte for byte equal on six replays over seven made-up days of real sizes, and zero differences in about 150 random runs by the reviewer. The cost was measured too: each run 1 to 26 percent slower, and a planted test of every served symbol peaking at 2,734 MB, under the 4 GB limit.</p>
+
+<!-- ============================== 11 ============================== -->
+<h2>11. Nothing sees the future</h2>
+<p>Look-ahead is the most damaging error in trading research, and the hardest to see in code. The project did not try to avoid it by being careful. It made it <strong>impossible by construction</strong>, and then planted faults to prove the construction holds.</p>
+<h3>11.1 The rule</h3>
+<ul>
+  <li>Every value handed to a strategy says which series it belongs to and the <strong>instant it became known</strong> (a point-in-time stamp).</li>
+  <li>That instant follows from the kind of thing the value is, and the caller cannot choose it. A price bar is known when it ends, not at its label. A quote is known at its own stamp. A dividend is known from its announcement, worked out by the time-zone rules.</li>
+  <li>A value worked out from others is known only when the <strong>last</strong> of them was.</li>
+  <li>For each decision, a strategy is shown only what was known by then. Asking for anything later, or anything older than the age allowed, stops the run with an error rather than quietly returning something.</li>
+  <li>An order is filled at the first quote <strong>strictly after</strong> the decision, never the one the decision saw, and a price used for a decision may be at most one recording step old.</li>
+</ul>
+<h3>11.2 Enforcement</h3>
+<ul>
+  <li><strong>One guard, one way in.</strong> Measures are derived only through the guard's own function, which computes the known-at instant. A check reads the code of every plain engine file and fails if one makes a value with an instant of its own, imports with a wildcard, or reaches around a door.</li>
+  <li><strong>The time record.</strong> The rules for when each kind of value becomes known are kept in one record. Before every run, the guard's kinds are compared word for word with that record; if they have drifted apart, the run stops before it reads anything.</li>
+  <li><strong>Planted.</strong> Look-ahead faults are among the 531: a fill at the decision's own instant, values built from bars of a later minute, a dividend treated as known on its declaration day, an interest rate given the wrong known-at day, a rate older than allowed handed out. All caught.</li>
+</ul>
+
+<!-- ============================== 12 ============================== -->
+<h2>12. Counting every test: the ledger</h2>
+<p>Overfitting by repetition is invisible in any single result. It is only visible in the count. So every idea is <strong>registered before it is tested</strong>, and every test is written to a ledger whose count can only grow.</p>
+<ul>
+  <li><strong>Append-only and hash-chained.</strong> Each line holds the fingerprint of the line before it, so a line removed, reordered or edited breaks the chain, and the next read fails.</li>
+  <li><strong>Every result kept whole and sealed.</strong> Each finished run's full result is written once to its own file, named by its entry number, <strong>before</strong> the ledger line that records it; that line holds the file's fingerprint. Every read checks every named file: present, unchanged, and stating its own entry, strategy and stops. A file no line names is reported as an orphan.</li>
+  <li><strong>One run, one number.</strong> A lock prevents two runs from taking the same entry number. A strategy that was not registered first is refused.</li>
+  <li><strong>Families.</strong> Each strategy records its parents. The ledger counts families of related ideas, planted and real apart, so that ten variations of one idea are seen as one family tested ten times, not ten independent discoveries.</li>
+  <li><strong>Anchored.</strong> The ledger and its result files are saved with every save of the project, so the version history itself anchors the count; a check compares the working ledger with the saved one.</li>
+  <li><strong>Kept apart.</strong> Runs made only to exercise tools (for example, a user-interface prototype) go to a ledger of their own and can never inflate or pollute the research count.</li>
+</ul>
+
+<!-- ============================== 13 ============================== -->
+<h2>13. The verdict gate and pre-registration</h2>
+<p>A result is only meaningful against a bar that was set before the result was seen. The gate enforces this mechanically.</p>
+<ul>
+  <li><strong>Verdicts withheld until the bars exist.</strong> The gate holds empty places for the bar a strategy must clear, the days held back from research, and the further thresholds a verdict needs, including a higher bar for positions held past the close. While any place is empty, every verdict reads "not shown yet", and no strategy but a planted one may run.</li>
+  <li><strong>Held-back data.</strong> A real run whose sessions touch a held-back day is refused, so the final test set cannot be peeked at.</li>
+  <li><strong>Cost regimes reported separately.</strong> The market's typical cost of trading changed level partway through the stored history: the median cost nearly doubled (1.82 times) from one level to the next. Every run's trades are split into before, from, and across that step, each with its own figures, so a strategy cannot look good only because most of its trades fell in the cheap period.</li>
+  <li><strong>Honest about how the step was chosen.</strong> The rule first written for locating the step picked a one-day spike, not a change of level. The rule was replaced by the day that best splits the history into two levels, and the record says plainly that this rule was chosen after the figures had been seen.</li>
+</ul>
+
+<!-- ============================== 14 ============================== -->
+<h2>14. Process discipline</h2>
+<p>None of the machinery above survives careless work. The habits below were written down as rules, and slips against them were recorded with what was changed to stop a repeat.</p>
+<h3>14.1 One adversarial review per step, findings tested</h3>
+<p>Each step was reviewed once by a separate AI agent session, running the same model as the builder and started by the building session with a written brief. Every brief named the files to read; nearly all told the reviewer to break the work rather than confirm it, and most forbade editing. Some also described what had been built and the claims to test. Seventeen such reviews covered the engine work from December 5 to 9; no human reviewer took part. Findings per review ranged from two to twelve. Each finding was <strong>tested, not trusted</strong>: reproduced by a program, then either fixed with a new check (which itself had to fail on a planted fault) or recorded as a known limit. Fixes were checked by program, not sent round for another review, because a loop of reviews never ends and teaches the reviewer to find smaller and smaller things.</p>
+<p>Representative findings that changed the engine: a crash on an extremely large whole number in a strategy record; a crash on a record key that was not text; exit lines judged at the final moment of a trading window, where no exit can fill; a known answer that a wrong engine could still match; "checks failed by some fault" counting checks failed only by catastrophic faults (section 8.2).</p>
+<h3>14.2 The cascade of every change</h3>
+<p>Before any change, the effects were written down: which files, checks, allowed-lists, settings, stores and later stages it touches, and what the owner must do because of it. Each effect a program could check was checked, and the report of the change said what it set in motion and what was not yet known.</p>
+<h3>14.3 Figures from programs, statuses from looking</h3>
+<p>Every figure reported came from a program's output or a named source. A status line about a running job was read at the moment of writing, never carried forward from notes; the project recorded a slip when a status was carried forward and turned out wrong, and the rule was tightened.</p>
+<h3>14.4 Programs made right before their first run</h3>
+<p>Verification programs were held to a stricter standard than ordinary scripts: bounded loops, explicit edge cases, a tiny known case first, their own memory and time limits, and no try-fail-patch cycles. An audit program that is itself careless produces false confidence, which is worse than none.</p>
+<h3>14.5 The save gate is never loosened</h3>
+<p>All 308 checks run before every save, and a failing check blocks it. The gate is not bypassed, even when a deadline makes it inconvenient. When a new tool (a user-interface prototype) failed the architecture check because it legitimately needed to open network connections and start programs, the answer was not to add it to the list of files allowed to do so, which would have loosened the check. The tool was moved out of the project into its own folder instead, where it reads the engine and never writes into it. The gate stayed exactly as strict as before.</p>
+<h3>14.6 Decisions recorded in the decider's words</h3>
+<p>Every decision of the project's owner, the author, was recorded as a numbered ruling, in the owner's own words (the recent ones verified word for word by a program against the conversation in which they were given), with the AI builder's interpretation written beside it and marked as interpretation. When a later step depended on a ruling, the ruling was looked up rather than remembered.</p>
+
+<!-- ============================== 15 ============================== -->
+<h2>15. What went wrong, and what it taught</h2>
+<p>A method is best judged by what happened when it met its own mistakes. These are real incidents from the project, each followed by the change it caused.</p>
+<table>
+  <tr><th style="width:34%">What happened</th><th>What it taught, and what changed</th></tr>
+  <tr><td>A fault in the age of an interest rate was <strong>missed</strong>: in the made-up calendar, the rate's age happened to equal its position in a list, so code confusing the two gave the right answer.</td><td><strong>Coincidences in test data hide faults.</strong> A new check was written on a day where the two quantities differ; the fault, planted alone, was caught. Made-up data is now built so that distinct quantities have distinct values.</td></tr>
+  <tr><td>A change to the replay made an existing planted fault <strong>inert</strong>: it no longer changed anything, and the change's cascade had not said so in advance.</td><td><strong>Faults age with the code.</strong> Faults are re-read when code moves, rewritten with their meaning, and retired by name when their code is gone. The cascade now lists the audit's faults among what a change touches.</td></tr>
+  <tr><td>An audit's total time cap was set too tight and left 3 faults unrun.</td><td><strong>Size limits to the work.</strong> Each fault takes on the order of two minutes on four workers; caps are set from that, and faults left unrun are run alone and reported, never counted.</td></tr>
+  <tr><td>Fixes after one review were sent to a second reviewer, and its fixes to a third, against the one-review rule.</td><td><strong>Reviews are not a loop.</strong> The rule is now read before any reviewer is started, and the brief names the step's one adversarial pass.</td></tr>
+  <tr><td>A proof reported 264 differences that were the comparison's own.</td><td><strong>Verifiers are verified.</strong> A proof's own comparisons are read before its result is believed, in either direction.</td></tr>
+  <tr><td>A one-hour error in when 6 dividends became known, all on daylight-saving change days.</td><td><strong>Time rules are written in terms of time-zone rules,</strong> never as fixed clock offsets, and proved two ways.</td></tr>
+  <tr><td>One check could not be judged by the audit, because the audit's copies lacked the files it inspects.</td><td><strong>A check needs the material it guards.</strong> It was proved on copies holding the real files, with its exclusion removed to show it fails and names the file.</td></tr>
+</table>
+
+<!-- ============================== 16 ============================== -->
+<h2>16. Known limits, stated plainly</h2>
+<p>A verification effort that claims to have found everything is not credible. These are the limits, each with why it stands. The first five were confirmed by program output for this edition.</p>
+<ul>
+  <li><strong>Audit scope.</strong> The mutation audit covered the decision core: 11 files, 3,587 of 6,973 engine lines (51%). The other 3,386 lines (data intake, the older bar doors, the price scale, the settings reader) received no planted faults.</li>
+  <li><strong>116 checks never mutation-tested.</strong> The standard that a check counts only after failing on a planted fault (section 3) was applied to the three audited check files. The 116 checks in the gate's other 16 files have not yet been held to it.</li>
+  <li><strong>One proof without saved output.</strong> The check that the runner finds every check file was proved on special copies, but that run's output was not kept.</li>
+  <li><strong>Reviewers share the builder's model.</strong> Every adversarial review was a separate session of the same AI model, briefed by the building session. Separate sessions catch real faults (section 14.1) but can share blind spots; no human reviewed the engine.</li>
+  <li><strong>No automated mutation tool.</strong> Every fault was written individually. Running an off-the-shelf tool such as mutmut over the same code would give an independent score and is the planned next check.</li>
+  <li><strong>Unreachable faults.</strong> A small number of planted faults cannot change any result the engine can produce (for example, the default value of a field no path ever leaves empty, and a clause about folders inside the results area that the engine never creates). They are named, and where possible a check guards the condition that keeps them unreachable.</li>
+  <li><strong>A stop that no run can reach.</strong> One fault concerns how a particular stop of a data door is reported; no run on any data the engine accepts reaches that stop. It is named and kept in every audit.</li>
+  <li><strong>Three checks cannot run inside an audit's copy</strong>: two need the version history and one a folder the copies lack. They run on the real project before every save instead.</li>
+  <li><strong>A run's summary line</strong> in the ledger is not compared with its result file (the file is fingerprinted, the summary is not re-derived).</li>
+  <li><strong>The results folder</strong> cannot be forced to disk as a whole on the operating system used, so a power cut at the wrong instant could leave a result file without its line; the next read would report it as an orphan rather than miss it.</li>
+  <li><strong>A result holding a non-number</strong> stops its run rather than being recorded.</li>
+  <li><strong>Mutation coverage is a lower bound.</strong> 525 of 531 measures the faults that were thought of. The faults are hand-written and aimed at rules, which makes each one meaningful but means the set reflects what its authors could imagine. The reverse direction (every check failing on a fault of its own meaning) is the main defence against that.</li>
+</ul>
+
+<!-- ============================== 17 ============================== -->
+<h2>17. How the project got here</h2>
+<p>The trading system project began in June 2026. This case study covers its final research engine, built and proved from November 25 to December 9, 2026.</p>
+<p>The order of work mattered as much as the techniques. That final build spent its first days on clarity and standards, not code, and the engine was built only after its acceptance test had been written down.</p>
+<figure>
+<svg viewBox="0 0 680 300" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of the project">
+  <g font-size="10" fill="#374151">
+    <line x1="80" y1="18" x2="80" y2="290" stroke="#1f5fa8" stroke-width="2"/>
+    <g><circle cx="80" cy="24" r="5" fill="#1f5fa8"/><text x="10" y="28" font-weight="600" fill="#0f2a44">Nov 25-26</text><text x="96" y="28">Clarity first, then a binding architecture: rules, stages, what counts as proof.</text></g>
+    <g><circle cx="80" cy="56" r="5" fill="#1f5fa8"/><text x="10" y="60" font-weight="600" fill="#0f2a44">Nov 26-27</text><text x="96" y="60">Stored data checked on intake (51 tables, about 6.59 billion rows); the first save.</text></g>
+    <g><circle cx="80" cy="88" r="5" fill="#1f5fa8"/><text x="10" y="92" font-weight="600" fill="#0f2a44">Nov 28-29</text><text x="96" y="92">Data doors rebuilt from the stored tables only; rebuild accepted only as byte-equal to its rehearsal.</text></g>
+    <g><circle cx="80" cy="120" r="5" fill="#1f5fa8"/><text x="10" y="124" font-weight="600" fill="#0f2a44">Nov 28-30</text><text x="96" y="124">Research read from full sources; a first engine design rejected as not good enough.</text></g>
+    <g><circle cx="80" cy="152" r="5" fill="#1f5fa8"/><text x="10" y="156" font-weight="600" fill="#0f2a44">Dec 1-5</text><text x="96" y="156">A third design; its decisions taken one at a time; its shape accepted.</text></g>
+    <g><circle cx="80" cy="184" r="5" fill="#1f5fa8"/><text x="10" y="188" font-weight="600" fill="#0f2a44">Dec 5</text><text x="96" y="188">The acceptance test fixed in advance; the thin build; the plan of nine deep parts accepted.</text></g>
+    <g><circle cx="80" cy="216" r="5" fill="#1f5fa8"/><text x="10" y="220" font-weight="600" fill="#0f2a44">Dec 5-7</text><text x="96" y="220">Nine parts deepened, each reviewed, audited, proved on real data and saved.</text></g>
+    <g><circle cx="80" cy="248" r="5" fill="#1f5fa8"/><text x="10" y="252" font-weight="600" fill="#0f2a44">Dec 7-8</text><text x="96" y="252">The proof: 35 planted strategies run through the real gate; real-data proofs rerun on final code.</text></g>
+    <g><circle cx="80" cy="280" r="6" fill="#0f2a44"/><text x="10" y="284" font-weight="600" fill="#0f2a44">Dec 8-9</text><text x="96" y="284">Whole-engine audit, 531 faults; every check shown able to fail; 308 checks pass.</text></g>
+  </g>
+</svg>
+<figcaption><b>Figure 7.</b> From standards to proof in about two weeks, over 65 saves to the version history.</figcaption>
+</figure>
+<p>Two choices of sequence are worth drawing out (a third, thin then deep, is described in section 5):</p>
+<ul>
+  <li><strong>The finish line before the race.</strong> What "the engine is proved" would mean (known answers, every run counted, every check failed once on a planted fault, every part proved on real data a second way) was decided before the engine was built. This prevented the most common failure of verification work, which is deciding after the fact that what was done is enough.</li>
+  <li><strong>One plan, one approval, then straight through.</strong> The nine deep parts were planned as one document, their open questions settled one at a time, and then built without redesign. Each part was still reported and saved on its own.</li>
+</ul>
+
+<!-- ============================== 18 ============================== -->
+<h2>18. Where this method transfers</h2>
+<p>Nothing in the method is specific to trading. It applies to any system whose output is a number that cannot be checked by looking at it, and where a quiet error is expensive:</p>
+<ul>
+  <li><strong>Risk and pricing engines</strong>, where a mis-stamped input or a rounding rule moves a figure that drives capital.</li>
+  <li><strong>Machine-learning pipelines</strong>, where leakage of future information into features is the equivalent of look-ahead, and where repeated model selection without counting is overfitting by repetition.</li>
+  <li><strong>Data platforms and reporting</strong>, where a second, independent route over the same data is the cheapest way to find a silent transformation error.</li>
+  <li><strong>Safety-relevant software</strong> of any kind, where "the tests pass" must be upgraded to "the tests are shown to fail when the code is wrong".</li>
+</ul>
+<h3>18.1 Transfer to LLM and agent evaluation</h3>
+<p>The closest match is the evaluation of AI systems, where the output is also a judgment nobody can check by eye, and where the usual failures are the same failures in new clothes:</p>
+<table>
+  <tr><th style="width:36%">In this engine</th><th>In AI evaluation</th></tr>
+  <tr><td>Planted strategies with answers worked out apart from the engine</td><td>Golden datasets whose answers are fixed before the model runs; an answer taken from the system under test proves nothing.</td></tr>
+  <tr><td>Point-in-time stamps that make look-ahead impossible</td><td>Contamination control: no test item may reach training data, prompts or retrieved context, enforced by construction rather than care.</td></tr>
+  <tr><td>Mutation testing of the checks</td><td>Meta-evaluation: plant known-bad outputs to prove each grader and guardrail fails when it should.</td></tr>
+  <tr><td>The kill matrix: every check must fail on a fault of its own meaning</td><td>Every eval metric must be shown to move on a planted regression, or it is decoration.</td></tr>
+  <tr><td>Negative controls kept in every audit</td><td>Items known to fail, kept in every eval run to prove that misses are reported.</td></tr>
+  <tr><td>A second route over real data</td><td>Differential evaluation: an independent grader or reference pipeline compared with the system item by item.</td></tr>
+  <tr><td>Pre-registration and the ledger</td><td>Logging every eval run and prompt variant, so a best-of-many result is reported as one.</td></tr>
+  <tr><td>Adversarial AI review whose findings are reproduced by program</td><td>AI-assisted red teaming in which a finding counts only once a program reproduces it.</td></tr>
+</table>
+<p>The project is itself an instance of the problem: the engine was built by AI agents, and this method is how their output was supervised and proved.</p>
+<h3>18.2 The transferable core</h3>
+<p>The transferable core is short:</p>
+<ol>
+  <li>Decide what "proved" means before building.</li>
+  <li>Prove the logic on cases whose answers are worked out apart from the system.</li>
+  <li>Plant faults, aimed at rules, one at a time in isolated copies; read every miss.</li>
+  <li>Run it the other way: every check must fail on a fault of its own meaning.</li>
+  <li>Prove the encounter with real data by an independent second route.</li>
+  <li>Make the subtle errors impossible by construction, then plant faults to prove the construction.</li>
+  <li>Count everything, keep everything, and never loosen the gate to get past it.</li>
+</ol>
+
+<!-- ============================== APPENDIX A ============================== -->
+<h2>Appendix A. Worked examples of planted faults</h2>
+<p>The examples below are written in generic code to show the shape of the technique. They are illustrations, not the engine's own code.</p>
+
+<h3>A.1 A look-ahead fault, caught by a known answer</h3>
+<pre>def fill_price(quotes, decided_at):
+    """The first quote strictly after the decision; quotes are in time order."""
+    for q in quotes:
+        if q.time &gt; decided_at:          # strictly after
+            return q.ask
+    return None                         # no quote after the decision: no fill</pre>
+<p><strong>The fault:</strong> <code>q.time &gt; decided_at</code> becomes <code>q.time &gt;= decided_at</code>. The engine may now fill at the very quote the decision was made from. On most data the two quotes are close, so results look only slightly better. Nothing crashes.</p>
+<p><strong>The known answer that catches it:</strong> a planted market in which the decision's own quote has an ask of 2.10 and the next quote an ask of 2.30. The independently computed answer fills at 2.30. With the fault, the engine fills at 2.10, the result differs, and the check fails. The fault is caught, and the planted case is kept forever as its guardian.</p>
+
+<h3>A.2 A type fault, caught by a strict check</h3>
+<pre>def check_size(record):
+    if type(record["size"]) is not int or record["size"] &lt; 1:
+        raise ValueError("size is a whole number of at least 1")</pre>
+<p><strong>The fault:</strong> the type test is removed, leaving <code>record["size"] &lt; 1</code>. In Python, <code>True == 1</code>, so a record that says <code>size = true</code> now passes, and so does <code>1.0</code>. A check that feeds the reader a boolean and a float, and expects a refusal for each, catches it. A check that only tries valid sizes never would.</p>
+
+<h3>A.3 An unreachable fault, named as a limit</h3>
+<pre>held = positions.get(contract, EMPTY)   # every path stores the contract before it reads it</pre>
+<p><strong>The fault:</strong> <code>EMPTY</code> is replaced by a different default. Every path through the engine stores the contract before it is read, so the default is never used, and no check can fail. The fault is <strong>missed</strong>, read, and recorded as a known limit. A separate check pins the invariant "a contract is stored before it is read", so that if a future change creates a path that reads first, that check fails, and the default suddenly matters.</p>
+
+<h3>A.4 A dead check, found by the other direction</h3>
+<p>Suppose a check asserts that a list of results is sorted by time, but the code upstream always produces it sorted. No fault in the sorting code exists to plant, so no fault fails the check: across the audit, it is "failed by none". The reverse direction flags it. The response is to plant a fault <strong>of its own meaning</strong>, for example reversing the order in which two sessions are merged, and confirm that this check, and not some other, fails. If it does not, the check is rewritten or removed.</p>
+
+<!-- ============================== APPENDIX B ============================== -->
+<h2>Appendix B. Glossary</h2>
+<table>
+  <tr><th style="width:26%">Term</th><th>Meaning in this document</th></tr>
+  <tr><td>Planted strategy</td><td>A made-up strategy, run on made-up prices, whose correct result was worked out apart from the engine. Counted apart from real research. Standard term: a golden test case.</td></tr>
+  <tr><td>Known answer</td><td>The independently computed expected result of a planted strategy (the oracle), in exact decimals, compared with the engine's output to the last digit.</td></tr>
+  <tr><td>Planted fault (mutant)</td><td>A small deliberate mistake written into one copy of the code: an exact original fragment, the wrong fragment that replaces it, and a name saying what it breaks.</td></tr>
+  <tr><td>Caught / missed</td><td>Caught: at least one check failed with the fault in place. Missed: every check passed.</td></tr>
+  <tr><td>Equivalent (unreachable) fault</td><td>A fault that no input the engine can receive allows to change any result.</td></tr>
+  <tr><td>Negative control</td><td>A known limit planted on purpose in every audit, expected to be missed; it shows that misses are reported honestly.</td></tr>
+  <tr><td>Control run</td><td>The unchanged snapshot run through every check before and after an audit; it must pass, or no verdict counts.</td></tr>
+  <tr><td>The other direction</td><td>Requiring every check to fail on at least one fault of its own meaning, so that no check survives only because nothing ever tested it. Read from the fault-by-check kill matrix.</td></tr>
+  <tr><td>Second route</td><td>An independent program that computes the same thing as a part of the engine a different way, over real data, compared value by value. Standard term: differential testing.</td></tr>
+  <tr><td>Known-at instant</td><td>The moment a value became available in the real world. A decision may use only values known by its own moment.</td></tr>
+  <tr><td>Ledger</td><td>The append-only, chained record of every registration and every run, with each run's full result sealed in its own fingerprinted file.</td></tr>
+  <tr><td>Family</td><td>A strategy and every strategy descended from it; counted so that variations of one idea are seen as one idea tested many times.</td></tr>
+  <tr><td>Save gate</td><td>The check suite run before every save to the version history; a failing check blocks the save.</td></tr>
+  <tr><td>Cascade</td><td>The written list of everything a change touches, checked by program where possible, made before the change.</td></tr>
+  <tr><td>Cost regime</td><td>A stretch of history with its own typical cost of trading; results are reported for each regime separately.</td></tr>
+</table>
+<p class="small" style="margin-top:14pt">Every figure in this document was taken from the project's own records: the save history, the audit result files, and the proofs' outputs. This edition (December 9, 2026) corrects the check counts, the audit's scope, the checks that cannot run in a copy and the description of the reviews, each re-derived from program output. The system's name, strategies, formulas, data sources, broker and internal names are deliberately left out.</p>
+
+</body>
+</html>
